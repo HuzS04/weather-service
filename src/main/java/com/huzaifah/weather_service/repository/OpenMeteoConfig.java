@@ -1,4 +1,4 @@
-package com.huzaifah.weather_service.config;
+package com.huzaifah.weather_service.repository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

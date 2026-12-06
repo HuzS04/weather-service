@@ -1,7 +1,9 @@
 package com.huzaifah.weather_service.repository;
 
 import com.huzaifah.weather_service.dto.GeocodingResponse;
-import com.huzaifah.weather_service.exception.ExternalApiException;
+import com.huzaifah.weather_service.dto.GeocodingResult;
+import com.huzaifah.weather_service.model.CityCoordinates;
+import com.huzaifah.weather_service.model.NoCityCoordinates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
@@ -13,28 +15,38 @@ import org.springframework.web.client.RestClientException;
 @RequiredArgsConstructor //makes constructor for final fields
 public class GeocodingRepository {
 
+    private static final String SEARCH_PATH = "/v1/search";
+    private static final int MAX_RESULTS = 10;
+    private static final String UK_COUNTRY_CODE = "GB";
+
     private final RestClient geocodingRestClient; //restclient bean from OpenMeteoConfig
 
-    public GeocodingResponse searchCity(String cityName) {
+    public CityCoordinates searchCity(String cityName) {
         log.info("Calling Open-Meteo geocoding for city: {}", cityName);
 
         try {
             GeocodingResponse response = geocodingRestClient.get() //GET request
                     .uri(uriBuilder -> uriBuilder //builds url on top of base url
-                            .path("/v1/search")
+                            .path(SEARCH_PATH)
                             .queryParam("name", cityName)
-                            .queryParam("count", 10)
-                            .queryParam("countryCode", "GB") //only uk results from api
+                            .queryParam("count", MAX_RESULTS)
+                            .queryParam("countryCode", UK_COUNTRY_CODE) //only uk results from api
                             .build())
                     .retrieve() //sends the request
-                    .body(GeocodingResponse.class); //turns json into our record
+                    .body(GeocodingResponse.class); //turns json into dto
 
-            log.info("Open-Meteo geocoding response for {}: {}", cityName, response);
-            return response;
+            if (response == null || response.results() == null || response.results().isEmpty()) { //no city found
+                log.info("No UK location found for city: {}", cityName);
+                return new NoCityCoordinates(cityName);
+            }
+
+            GeocodingResult first = response.results().get(0); //top result
+            log.info("Found {} at lat={}, lon={}", first.name(), first.latitude(), first.longitude());
+            return new CityCoordinates(first.name(), first.latitude(), first.longitude()); //dto to model
 
         } catch (RestClientException e) { //api down or returned an error
             log.error("Open-Meteo geocoding call failed for {}", cityName, e);
-            throw new ExternalApiException("Failed to call Open-Meteo geocoding API", e); //throw our own exception, keep original inside
+            return new NoCityCoordinates(cityName); //null object instead of exception
         }
     }
 }
