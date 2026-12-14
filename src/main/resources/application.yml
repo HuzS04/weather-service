@@ -9,5 +9,9 @@ spring:
 
 # Third-party API base URLs
 open-meteo:
+  forecast:
+    base-url: https://api.open-meteo.com
+    connect-timeout: 3s
+    read-timeout: 5s
   geocoding:
     base-url: https://geocoding-api.open-meteo.com
